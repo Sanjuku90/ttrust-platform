@@ -1,0 +1,13 @@
+{
+	"folders": [
+		{
+			"path": "../../Nouveau dossier"
+		},
+		{
+			"path": "."
+		}
+	],
+	"settings": {
+		"powershell.cwd": "ttrust_export_package"
+	}
+}

@@ -1,0 +1,1 @@
+Copy-Item -Path "C:\Users\USER\Downloads\ttrust_export_package\ttrust_export_package\*" -Destination "C:\Users\USER\Nouveau dossier\investissement\trust_export_package" -Recurse -Force

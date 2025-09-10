@@ -1,0 +1,221 @@
+
+{% extends "base.html" %}
+
+{% block title %}Inscription - Ttrust{% endblock %}
+
+{% block content %}
+<style>
+/* Améliorations pour les champs de saisie */
+input[type="text"], input[type="email"], input[type="password"] {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    background-color: white;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    padding: 0.75rem;
+    font-size: 16px; /* Évite le zoom sur mobile Safari */
+    line-height: 1.25;
+    transition: all 0.2s ease;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+input[type="text"]:focus, 
+input[type="email"]:focus, 
+input[type="password"]:focus {
+    outline: none;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+    background-color: #ffffff;
+}
+
+input[type="text"]:hover, 
+input[type="email"]:hover, 
+input[type="password"]:hover {
+    border-color: #9ca3af;
+}
+
+/* Corrections spécifiques pour mobile */
+@media (max-width: 640px) {
+    input[type="text"], input[type="email"], input[type="password"] {
+        font-size: 16px; /* Évite le zoom automatique sur iOS */
+        min-height: 44px; /* Taille minimale recommandée pour touch */
+    }
+}
+
+/* Disable zoom on double tap pour iOS */
+input {
+    touch-action: manipulation;
+}
+</style>
+<div class="max-w-md mx-auto bg-white rounded-lg shadow-lg p-4 sm:p-8 m-4">
+    <div class="text-center mb-8">
+        <h1 class="text-2xl font-bold text-gray-900 mb-2">Créer un compte</h1>
+        <p class="text-gray-600">Rejoignez Ttrust aujourd'hui</p>
+    </div>
+
+    <form id="registerForm" class="space-y-6">
+        <div class="grid grid-cols-2 gap-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Prénom</label>
+                <input type="text" id="first_name" name="first_name" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Votre prénom">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Nom</label>
+                <input type="text" id="last_name" name="last_name" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Votre nom">
+            </div>
+        </div>
+
+        <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">Email</label>
+            <input type="email" id="email" name="email" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="votre@email.com">
+        </div>
+
+        <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">Mot de passe</label>
+            <input type="password" id="password" name="password" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Minimum 6 caractères">
+        </div>
+
+        <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">Confirmer le mot de passe</label>
+            <input type="password" id="confirm_password" name="confirm_password" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Confirmez votre mot de passe">
+        </div>
+
+        <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">Code de parrainage (optionnel)</label>
+            <input type="text" id="referral_code" name="referral_code" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Code de parrainage (optionnel)">
+        </div>
+
+        <div class="flex items-center">
+            <input type="checkbox" id="terms" required class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+            <label for="terms" class="ml-2 block text-sm text-gray-700">
+                J'accepte les <a href="#" class="text-blue-600 hover:text-blue-500">conditions d'utilisation</a>
+            </label>
+        </div>
+
+        <button type="submit" class="w-full bg-blue-500 hover:bg-blue-600 text-white py-2 px-4 rounded-md font-medium">
+            Créer mon compte
+        </button>
+    </form>
+
+    <div class="mt-6 text-center">
+        <p class="text-sm text-gray-600">
+            Déjà un compte? 
+            <a href="{{ url_for('login') }}" class="text-blue-600 hover:text-blue-500">Se connecter</a>
+        </p>
+    </div>
+</div>
+
+<script>
+// Fonction pour afficher les notifications si elle n'existe pas
+function showNotification(message, type) {
+    // Créer l'élément de notification
+    const notification = document.createElement('div');
+    notification.className = `fixed top-4 right-4 z-50 p-4 rounded-md shadow-lg max-w-sm ${
+        type === 'success' ? 'bg-green-500 text-white' : 
+        type === 'error' ? 'bg-red-500 text-white' : 
+        'bg-blue-500 text-white'
+    }`;
+    notification.textContent = message;
+    
+    // Ajouter à la page
+    document.body.appendChild(notification);
+    
+    // Supprimer après 5 secondes
+    setTimeout(() => {
+        if (notification.parentNode) {
+            notification.parentNode.removeChild(notification);
+        }
+    }, 5000);
+}
+
+document.getElementById('registerForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    // Désactiver le bouton de soumission
+    const submitButton = this.querySelector('button[type="submit"]');
+    const originalText = submitButton.textContent;
+    submitButton.disabled = true;
+    submitButton.textContent = 'Création en cours...';
+    
+    const formData = {
+        first_name: document.getElementById('first_name').value.trim(),
+        last_name: document.getElementById('last_name').value.trim(),
+        email: document.getElementById('email').value.trim().toLowerCase(),
+        password: document.getElementById('password').value,
+        referral_code: document.getElementById('referral_code').value.trim()
+    };
+    
+    const confirmPassword = document.getElementById('confirm_password').value;
+    
+    // Validations côté client
+    if (!formData.first_name || !formData.last_name || !formData.email || !formData.password) {
+        showNotification('Tous les champs obligatoires doivent être remplis', 'error');
+        submitButton.disabled = false;
+        submitButton.textContent = originalText;
+        return;
+    }
+    
+    if (formData.password !== confirmPassword) {
+        showNotification('Les mots de passe ne correspondent pas', 'error');
+        submitButton.disabled = false;
+        submitButton.textContent = originalText;
+        return;
+    }
+    
+    if (formData.password.length < 6) {
+        showNotification('Le mot de passe doit contenir au moins 6 caractères', 'error');
+        submitButton.disabled = false;
+        submitButton.textContent = originalText;
+        return;
+    }
+    
+    // Validation email simple
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(formData.email)) {
+        showNotification('Veuillez entrer une adresse email valide', 'error');
+        submitButton.disabled = false;
+        submitButton.textContent = originalText;
+        return;
+    }
+    
+    try {
+        console.log('Envoi des données d\'inscription:', formData);
+        
+        const response = await fetch('/register', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(formData)
+        });
+        
+        console.log('Réponse du serveur:', response.status, response.statusText);
+        
+        if (!response.ok) {
+            throw new Error(`Erreur HTTP: ${response.status}`);
+        }
+        
+        const data = await response.json();
+        console.log('Données reçues:', data);
+        
+        if (data.success) {
+            showNotification('Compte créé avec succès! Redirection...', 'success');
+            setTimeout(() => {
+                window.location.href = data.redirect || '/dashboard';
+            }, 1500);
+        } else {
+            showNotification(data.error || 'Erreur lors de la création du compte', 'error');
+            submitButton.disabled = false;
+            submitButton.textContent = originalText;
+        }
+    } catch (error) {
+        console.error('Erreur lors de l\'inscription:', error);
+        showNotification('Erreur de connexion. Veuillez réessayer.', 'error');
+        submitButton.disabled = false;
+        submitButton.textContent = originalText;
+    }
+});
+</script>
+{% endblock %}

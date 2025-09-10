@@ -1,0 +1,441 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Header Mobile-First -->
+    <div class="bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-2xl p-6 shadow-xl">
+        <div class="flex items-center justify-between mb-4">
+            <div>
+                <h1 class="text-2xl md:text-3xl font-bold mb-2">📊 Historique</h1>
+                <p class="text-blue-100 text-sm md:text-base">Consultez tous vos investissements</p>
+            </div>
+            <button onclick="refreshData()" class="bg-white/20 hover:bg-white/30 text-white px-4 py-2 rounded-xl transition-all duration-200 backdrop-blur-sm">
+                <i class="fas fa-sync mr-2"></i>
+                <span class="hidden sm:inline">Actualiser</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Statistiques Compactes Mobile -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+        <div class="bg-white rounded-2xl p-4 md:p-6 shadow-lg border border-gray-100">
+            <div class="flex items-center mb-3">
+                <div class="w-10 h-10 md:w-12 md:h-12 bg-gradient-to-r from-green-500 to-green-600 rounded-xl flex items-center justify-center text-white mr-3">
+                    <i class="fas fa-wallet text-sm md:text-base"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <div class="text-xs md:text-sm text-gray-500 font-medium">Total investi</div>
+                    <div class="text-lg md:text-xl font-bold text-gray-900 truncate">
+                        {{ "%.0f"|format(stats.total_invested) }} USDT
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 md:p-6 shadow-lg border border-gray-100">
+            <div class="flex items-center mb-3">
+                <div class="w-10 h-10 md:w-12 md:h-12 bg-gradient-to-r from-blue-500 to-blue-600 rounded-xl flex items-center justify-center text-white mr-3">
+                    <i class="fas fa-chart-line text-sm md:text-base"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <div class="text-xs md:text-sm text-gray-500 font-medium">Total profits</div>
+                    <div class="text-lg md:text-xl font-bold text-green-600 truncate">
+                        {{ "%.0f"|format(stats.total_profits) }} USDT
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 md:p-6 shadow-lg border border-gray-100">
+            <div class="flex items-center mb-3">
+                <div class="w-10 h-10 md:w-12 md:h-12 bg-gradient-to-r from-purple-500 to-purple-600 rounded-xl flex items-center justify-center text-white mr-3">
+                    <i class="fas fa-play-circle text-sm md:text-base"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <div class="text-xs md:text-sm text-gray-500 font-medium">Plans actifs</div>
+                    <div class="text-lg md:text-xl font-bold text-purple-600 truncate">
+                        {{ stats.active_count }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 md:p-6 shadow-lg border border-gray-100">
+            <div class="flex items-center mb-3">
+                <div class="w-10 h-10 md:w-12 md:h-12 bg-gradient-to-r from-orange-500 to-orange-600 rounded-xl flex items-center justify-center text-white mr-3">
+                    <i class="fas fa-check-circle text-sm md:text-base"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <div class="text-xs md:text-sm text-gray-500 font-medium">Terminés</div>
+                    <div class="text-lg md:text-xl font-bold text-orange-600 truncate">
+                        {{ stats.completed_count }}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filtres Mobile Optimisés -->
+    <div class="bg-white rounded-2xl p-4 md:p-6 shadow-lg border border-gray-100">
+        <h2 class="text-lg md:text-xl font-bold text-gray-900 mb-4 flex items-center">
+            <i class="fas fa-filter mr-2 text-blue-600"></i>
+            Filtres
+        </h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <select id="statusFilter" class="w-full px-4 py-3 border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all" onchange="filterInvestments()">
+                <option value="all">Tous les statuts</option>
+                <option value="active">Actifs seulement</option>
+                <option value="completed">Terminés seulement</option>
+            </select>
+
+            <select id="typeFilter" class="w-full px-4 py-3 border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all" onchange="filterInvestments()">
+                <option value="all">Tous les types</option>
+                <option value="roi">Plans ROI</option>
+                <option value="staking">Plans Staking</option>
+                <option value="project">Projets</option>
+            </select>
+
+            <input type="date" id="dateFromFilter" class="w-full px-4 py-3 border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all" placeholder="Date de début" onchange="filterInvestments()">
+
+            <input type="date" id="dateToFilter" class="w-full px-4 py-3 border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all" placeholder="Date de fin" onchange="filterInvestments()">
+        </div>
+    </div>
+
+    <!-- Investissements ROI -->
+    {% if roi_investments %}
+    <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
+        <div class="bg-gradient-to-r from-purple-500 to-indigo-600 text-white p-4 md:p-6">
+            <h2 class="text-xl md:text-2xl font-bold flex items-center">
+                <i class="fas fa-rocket mr-3"></i>
+                Investissements ROI Premium
+            </h2>
+        </div>
+
+        <div class="p-4 md:p-6">
+            <!-- Vue Mobile Cards -->
+            <div class="space-y-4">
+                {% for investment in roi_investments %}
+                <div class="investment-card bg-gradient-to-r from-gray-50 to-white p-4 rounded-2xl border border-gray-200 shadow-sm" data-type="roi" data-status="{{ 'active' if investment.is_active else 'completed' }}" data-date="{{ investment.start_date }}">
+                    <!-- En-tête de la carte -->
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center">
+                            <div class="w-12 h-12 bg-gradient-to-r from-purple-500 to-indigo-600 rounded-xl flex items-center justify-center text-white mr-3">
+                                <i class="fas fa-chart-line"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-gray-900 text-lg">{{ investment.plan_name or 'Plan ROI' }}</h3>
+                                <div class="text-sm text-gray-600">{{ "%.0f"|format(investment.amount) }} USDT</div>
+                            </div>
+                        </div>
+                        <span class="px-3 py-1 rounded-full text-xs font-semibold {{ 'bg-green-100 text-green-800' if investment.is_active else 'bg-gray-100 text-gray-600' }}">
+                            {{ 'Actif' if investment.is_active else 'Terminé' }}
+                        </span>
+                    </div>
+
+                    <!-- Métriques -->
+                    <div class="grid grid-cols-2 gap-4 mb-4">
+                        <div class="bg-white p-3 rounded-xl border border-gray-100 text-center">
+                            <div class="text-xs text-gray-500 font-medium mb-1">Profit quotidien</div>
+                            <div class="text-lg font-bold text-green-600">{{ "%.2f"|format(investment.daily_profit) }}</div>
+                            <div class="text-xs text-gray-400">USDT/jour</div>
+                        </div>
+                        <div class="bg-white p-3 rounded-xl border border-gray-100 text-center">
+                            <div class="text-xs text-gray-500 font-medium mb-1">Total gagné</div>
+                            <div class="text-lg font-bold text-blue-600">{{ "%.2f"|format(investment.total_earned or 0) }}</div>
+                            <div class="text-xs text-gray-400">USDT</div>
+                        </div>
+                    </div>
+
+                    <!-- Dates -->
+                    <div class="flex justify-between items-center text-xs text-gray-500">
+                        <div>
+                            <i class="fas fa-calendar-alt mr-1"></i>
+                            Début: {{ investment.start_date[:10] if investment.start_date else 'N/A' }}
+                        </div>
+                        {% if investment.end_date %}
+                        <div>
+                            <i class="fas fa-calendar-check mr-1"></i>
+                            Fin: {{ investment.end_date[:10] if investment.end_date else 'N/A' }}
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="mt-4 pt-4 border-t border-gray-100">
+                        <button onclick="viewDetails('roi', {{ investment.id }})" class="w-full bg-gradient-to-r from-blue-500 to-purple-600 text-white py-2 px-4 rounded-xl font-semibold text-sm hover:shadow-lg transition-all duration-200">
+                            <i class="fas fa-eye mr-2"></i>Voir les détails
+                        </button>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Investissements Staking -->
+    {% if staking_investments %}
+    <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
+        <div class="bg-gradient-to-r from-green-500 to-teal-600 text-white p-4 md:p-6">
+            <h2 class="text-xl md:text-2xl font-bold flex items-center">
+                <i class="fas fa-lock mr-3"></i>
+                Investissements Staking
+            </h2>
+        </div>
+
+        <div class="p-4 md:p-6 space-y-4">
+            {% for investment in staking_investments %}
+            <div class="investment-card bg-gradient-to-r from-green-50 to-teal-50 p-4 rounded-2xl border border-green-200" data-type="staking" data-status="{{ 'active' if investment.is_active else 'completed' }}" data-date="{{ investment.start_date }}">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center">
+                        <div class="w-12 h-12 bg-gradient-to-r from-green-500 to-teal-600 rounded-xl flex items-center justify-center text-white mr-3">
+                            <i class="fas fa-coins"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-gray-900">{{ investment.plan_name or 'Plan Staking' }}</h3>
+                            <div class="text-sm text-gray-600">{{ "%.0f"|format(investment.amount) }} USDT</div>
+                        </div>
+                    </div>
+                    <span class="px-3 py-1 rounded-full text-xs font-semibold {{ 'bg-green-100 text-green-800' if investment.is_active else 'bg-gray-100 text-gray-600' }}">
+                        {{ 'Actif' if investment.is_active else 'Terminé' }}
+                    </span>
+                </div>
+
+                <div class="grid grid-cols-3 gap-3 text-center">
+                    <div>
+                        <div class="text-xs text-gray-500">Durée</div>
+                        <div class="font-semibold text-gray-900">{{ investment.duration_days or 'N/A' }} j</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-gray-500">Taux annuel</div>
+                        <div class="font-semibold text-green-600">{{ "%.1f"|format((investment.annual_rate or 0) * 100) }}%</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-gray-500">Date début</div>
+                        <div class="font-semibold text-gray-900">{{ investment.start_date[:10] if investment.start_date else 'N/A' }}</div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Investissements dans les projets -->
+    {% if project_investments %}
+    <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
+        <div class="bg-gradient-to-r from-orange-500 to-red-600 text-white p-4 md:p-6">
+            <h2 class="text-xl md:text-2xl font-bold flex items-center">
+                <i class="fas fa-lightbulb mr-3"></i>
+                Investissements Projets
+            </h2>
+        </div>
+
+        <div class="p-4 md:p-6 space-y-4">
+            {% for investment in project_investments %}
+            <div class="investment-card bg-gradient-to-r from-orange-50 to-red-50 p-4 rounded-2xl border border-orange-200" data-type="project" data-status="active" data-date="{{ investment.investment_date }}">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center">
+                        <div class="w-12 h-12 bg-gradient-to-r from-orange-500 to-red-600 rounded-xl flex items-center justify-center text-white mr-3">
+                            <i class="fas fa-lightbulb"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-gray-900">{{ investment.title or 'Projet' }}</h3>
+                            <div class="text-sm text-gray-600">{{ "%.0f"|format(investment.amount) }} USDT</div>
+                        </div>
+                    </div>
+                    <span class="px-3 py-1 rounded-full text-xs font-semibold {{ 'bg-yellow-100 text-yellow-800' if investment.status == 'collecting' else 'bg-green-100 text-green-800' if investment.status == 'active' else 'bg-gray-100 text-gray-600' }}">
+                        {{ investment.status.title() if investment.status else 'En cours' }}
+                    </span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4 text-center">
+                    <div>
+                        <div class="text-xs text-gray-500">Rendement attendu</div>
+                        <div class="font-semibold text-green-600">{{ "%.0f"|format((investment.expected_return or 0) * 100) }}%</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-gray-500">Date investissement</div>
+                        <div class="font-semibold text-gray-900">{{ investment.investment_date[:10] if investment.investment_date else 'N/A' }}</div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Message si aucun investissement -->
+    {% if not roi_investments and not staking_investments and not trading_bots and not copy_trades and not project_investments %}
+    <div class="bg-white rounded-2xl p-8 md:p-12 text-center shadow-lg border border-gray-100">
+        <div class="w-20 h-20 bg-gradient-to-r from-blue-500 to-purple-600 rounded-full flex items-center justify-center mx-auto mb-6">
+            <i class="fas fa-chart-line text-3xl text-white"></i>
+        </div>
+        <h3 class="text-xl md:text-2xl font-bold text-gray-900 mb-4">Aucun investissement trouvé</h3>
+        <p class="text-gray-600 mb-6 max-w-md mx-auto">Vous n'avez pas encore d'historique d'investissement. Commencez dès maintenant !</p>
+        <div class="flex flex-col sm:flex-row gap-4 justify-center">
+            <a href="{{ url_for('ultra_plans') }}" class="bg-gradient-to-r from-blue-500 to-purple-600 text-white px-6 py-3 rounded-xl font-semibold hover:shadow-lg transition-all duration-200 inline-flex items-center justify-center">
+                <i class="fas fa-rocket mr-2"></i>Découvrir les plans
+            </a>
+            <button onclick="restoreInvestments()" class="bg-gradient-to-r from-orange-500 to-red-600 text-white px-6 py-3 rounded-xl font-semibold hover:shadow-lg transition-all duration-200 inline-flex items-center justify-center">
+                <i class="fas fa-history mr-2"></i>Restaurer mes données
+            </button>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+function filterInvestments() {
+    const statusFilter = document.getElementById('statusFilter').value;
+    const typeFilter = document.getElementById('typeFilter').value;
+    const dateFromFilter = document.getElementById('dateFromFilter').value;
+    const dateToFilter = document.getElementById('dateToFilter').value;
+
+    const cards = document.querySelectorAll('.investment-card');
+
+    cards.forEach(card => {
+        let show = true;
+
+        // Filtre par statut
+        if (statusFilter !== 'all') {
+            const cardStatus = card.getAttribute('data-status');
+            if (cardStatus !== statusFilter) {
+                show = false;
+            }
+        }
+
+        // Filtre par type
+        if (typeFilter !== 'all') {
+            const cardType = card.getAttribute('data-type');
+            if (cardType !== typeFilter) {
+                show = false;
+            }
+        }
+
+        // Filtre par date
+        if (dateFromFilter || dateToFilter) {
+            const cardDate = card.getAttribute('data-date');
+            if (cardDate) {
+                const investmentDate = new Date(cardDate);
+
+                if (dateFromFilter && investmentDate < new Date(dateFromFilter)) {
+                    show = false;
+                }
+
+                if (dateToFilter && investmentDate > new Date(dateToFilter)) {
+                    show = false;
+                }
+            }
+        }
+
+        // Animation de disparition/apparition
+        if (show) {
+            card.style.display = '';
+            card.style.opacity = '1';
+            card.style.transform = 'translateY(0)';
+        } else {
+            card.style.opacity = '0';
+            card.style.transform = 'translateY(-10px)';
+            setTimeout(() => {
+                if (card.style.opacity === '0') {
+                    card.style.display = 'none';
+                }
+            }, 200);
+        }
+    });
+
+    // Afficher un message si aucun résultat
+    const visibleCards = Array.from(cards).filter(card => card.style.display !== 'none');
+    const containers = document.querySelectorAll('.bg-white.rounded-2xl.shadow-lg');
+
+    containers.forEach(container => {
+        const cardsInContainer = container.querySelectorAll('.investment-card');
+        const visibleCardsInContainer = Array.from(cardsInContainer).filter(card => card.style.display !== 'none');
+
+        if (cardsInContainer.length > 0 && visibleCardsInContainer.length === 0) {
+            let noResultsMsg = container.querySelector('.no-results-message');
+            if (!noResultsMsg) {
+                noResultsMsg = document.createElement('div');
+                noResultsMsg.className = 'no-results-message text-center py-8 text-gray-500';
+                noResultsMsg.innerHTML = '<i class="fas fa-search mb-2 text-2xl"></i><div>Aucun résultat pour ces filtres</div>';
+                container.querySelector('.p-4, .p-6').appendChild(noResultsMsg);
+            }
+        } else {
+            const noResultsMsg = container.querySelector('.no-results-message');
+            if (noResultsMsg) {
+                noResultsMsg.remove();
+            }
+        }
+    });
+}
+
+function viewDetails(type, id) {
+    showNotification(`Détails de l'investissement ${type} #${id} - Fonctionnalité à venir`, 'info');
+}
+
+function refreshData() {
+    // Animation de refresh
+    const button = event.target.closest('button');
+    const icon = button.querySelector('i');
+
+    icon.style.animation = 'spin 1s linear infinite';
+    button.disabled = true;
+
+    showNotification('Actualisation des données...', 'info');
+
+    setTimeout(() => {
+        icon.style.animation = '';
+        button.disabled = false;
+        window.location.reload();
+    }, 1500);
+}
+
+async function restoreInvestments() {
+    if (!confirm('⚠️ Cette action va restaurer vos investissements perdus. Êtes-vous sûr de vouloir continuer ?')) {
+        return;
+    }
+
+    try {
+        const response = await fetch('/restore-investments', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            showNotification('✅ ' + data.message, 'success');
+            setTimeout(() => {
+                window.location.reload();
+            }, 2000);
+        } else {
+            showNotification('❌ ' + (data.error || 'Erreur lors de la restauration'), 'error');
+        }
+    } catch (error) {
+        showNotification('❌ Erreur de connexion', 'error');
+    }
+}
+
+// Animation CSS pour le spin
+const style = document.createElement('style');
+style.textContent = `
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+
+    .investment-card {
+        transition: all 0.3s ease;
+    }
+
+    .investment-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+    }
+`;
+document.head.appendChild(style);
+</script>
+{% endblock %}
