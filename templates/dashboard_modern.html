@@ -1,0 +1,311 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="dashboard-container">
+    <!-- Modern Welcome Header -->
+    <div class="welcome-header modern-card slide-in-up">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between">
+            <div>
+                <h1 class="text-3xl font-bold mb-2">
+                    Bienvenue, {{ user.first_name }} ! 👋
+                </h1>
+                <p class="text-blue-100 text-lg">
+                    Gérez vos investissements et maximisez vos profits
+                </p>
+            </div>
+            <div class="mt-4 md:mt-0">
+                <div class="text-right">
+                    <div class="text-2xl font-bold">${{ "%.2f"|format(user.balance) }}</div>
+                    <div class="text-blue-100">Solde disponible</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+        <a href="/ultra-plans" class="modern-card p-4 text-center hover:scale-105 transition-transform">
+            <i class="fas fa-rocket text-2xl text-blue-500 mb-2"></i>
+            <div class="font-semibold">Investir</div>
+        </a>
+        <a href="/deposit" class="modern-card p-4 text-center hover:scale-105 transition-transform">
+            <i class="fas fa-plus-circle text-2xl text-green-500 mb-2"></i>
+            <div class="font-semibold">Déposer</div>
+        </a>
+        <a href="/withdraw" class="modern-card p-4 text-center hover:scale-105 transition-transform">
+            <i class="fas fa-minus-circle text-2xl text-orange-500 mb-2"></i>
+            <div class="font-semibold">Retirer</div>
+        </a>
+        <a href="/investment-history" class="modern-card p-4 text-center hover:scale-105 transition-transform">
+            <i class="fas fa-chart-line text-2xl text-purple-500 mb-2"></i>
+            <div class="font-semibold">Historique</div>
+        </a>
+    </div>
+
+    <!-- Statistics Cards -->
+    <div class="dashboard-grid mb-6">
+        <div class="stat-card">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <div class="stat-label">Solde Total</div>
+                    <div class="stat-value animated-number">${{ "%.2f"|format(user.balance) }}</div>
+                </div>
+                <i class="fas fa-wallet text-3xl text-blue-500"></i>
+            </div>
+            <div class="text-sm text-gray-600">
+                <i class="fas fa-arrow-up text-green-500 mr-1"></i>
+                +12.5% ce mois
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <div class="stat-label">Investissements Actifs</div>
+                    <div class="stat-value animated-number">{{ investments|length }}</div>
+                </div>
+                <i class="fas fa-chart-bar text-3xl text-green-500"></i>
+            </div>
+            <div class="text-sm text-gray-600">
+                <i class="fas fa-clock text-blue-500 mr-1"></i>
+                En cours
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <div class="stat-label">Profits Totaux</div>
+                    <div class="stat-value animated-number">${{ "%.2f"|format(user.balance * 0.15) }}</div>
+                </div>
+                <i class="fas fa-coins text-3xl text-yellow-500"></i>
+            </div>
+            <div class="text-sm text-gray-600">
+                <i class="fas fa-trending-up text-green-500 mr-1"></i>
+                +8.2% aujourd'hui
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <div class="stat-label">Notifications</div>
+                    <div class="stat-value animated-number">{{ notifications|length }}</div>
+                </div>
+                <i class="fas fa-bell text-3xl text-red-500"></i>
+            </div>
+            <div class="text-sm text-gray-600">
+                <i class="fas fa-eye text-blue-500 mr-1"></i>
+                Non lues
+            </div>
+        </div>
+    </div>
+
+    <!-- Profit Calculator (will be added by JavaScript) -->
+    <div class="dashboard-content">
+        <!-- Calculator will be inserted here by modern.js -->
+    </div>
+
+    <!-- Charts Section -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <!-- Performance Chart -->
+        <div class="modern-card p-6">
+            <h3 class="text-xl font-bold mb-4 flex items-center">
+                <i class="fas fa-chart-line text-blue-500 mr-2"></i>
+                Performance des Investissements
+            </h3>
+            <canvas id="performanceChart" width="400" height="200"></canvas>
+        </div>
+
+        <!-- Portfolio Distribution -->
+        <div class="modern-card p-6">
+            <h3 class="text-xl font-bold mb-4 flex items-center">
+                <i class="fas fa-pie-chart text-purple-500 mr-2"></i>
+                Répartition du Portefeuille
+            </h3>
+            <canvas id="portfolioChart" width="400" height="200"></canvas>
+        </div>
+    </div>
+
+    <!-- Recent Investments -->
+    <div class="modern-card p-6 mb-6">
+        <h3 class="text-xl font-bold mb-4 flex items-center">
+            <i class="fas fa-history text-green-500 mr-2"></i>
+            Investissements Récents
+        </h3>
+        {% if investments %}
+        <div class="overflow-x-auto">
+            <table class="w-full">
+                <thead>
+                    <tr class="border-b border-gray-200">
+                        <th class="text-left py-3 px-4 font-semibold">Plan</th>
+                        <th class="text-left py-3 px-4 font-semibold">Montant</th>
+                        <th class="text-left py-3 px-4 font-semibold">Profit Quotidien</th>
+                        <th class="text-left py-3 px-4 font-semibold">Statut</th>
+                        <th class="text-left py-3 px-4 font-semibold">Date</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for investment in investments[:5] %}
+                    <tr class="border-b border-gray-100 hover:bg-gray-50 transition-colors">
+                        <td class="py-3 px-4">
+                            <div class="font-medium">{{ investment.plan_name or 'Plan Standard' }}</div>
+                        </td>
+                        <td class="py-3 px-4">
+                            <div class="font-semibold text-green-600">${{ "%.2f"|format(investment.amount) }}</div>
+                        </td>
+                        <td class="py-3 px-4">
+                            <div class="font-semibold text-blue-600">${{ "%.2f"|format(investment.daily_profit) }}</div>
+                        </td>
+                        <td class="py-3 px-4">
+                            <span class="px-2 py-1 rounded-full text-xs font-medium
+                                {% if investment.is_active %}
+                                    bg-green-100 text-green-800
+                                {% else %}
+                                    bg-gray-100 text-gray-800
+                                {% endif %}">
+                                {% if investment.is_active %}Actif{% else %}Terminé{% endif %}
+                            </span>
+                        </td>
+                        <td class="py-3 px-4 text-gray-600">
+                            {{ investment.start_date.strftime('%d/%m/%Y') if investment.start_date else 'N/A' }}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-8 text-gray-500">
+            <i class="fas fa-chart-line text-4xl mb-4"></i>
+            <p class="text-lg">Aucun investissement pour le moment</p>
+            <a href="/ultra-plans" class="btn-modern btn-primary mt-4">
+                <i class="fas fa-plus mr-2"></i>
+                Commencer à investir
+            </a>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Notifications -->
+    {% if notifications %}
+    <div class="modern-card p-6">
+        <h3 class="text-xl font-bold mb-4 flex items-center">
+            <i class="fas fa-bell text-red-500 mr-2"></i>
+            Notifications Récentes
+        </h3>
+        <div class="space-y-3">
+            {% for notification in notifications[:3] %}
+            <div class="flex items-start p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
+                <div class="flex-shrink-0 mr-3">
+                    <i class="fas fa-info-circle text-blue-500 mt-1"></i>
+                </div>
+                <div class="flex-1">
+                    <div class="font-medium">{{ notification.title }}</div>
+                    <div class="text-sm text-gray-600">{{ notification.message }}</div>
+                    <div class="text-xs text-gray-500 mt-1">
+                        {{ notification.created_at.strftime('%d/%m/%Y à %H:%M') if notification.created_at else 'Récent' }}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% if notifications|length > 3 %}
+        <div class="text-center mt-4">
+            <a href="#" class="text-blue-500 hover:text-blue-700 text-sm font-medium">
+                Voir toutes les notifications
+            </a>
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+
+<script>
+// Initialize charts when page loads
+document.addEventListener('DOMContentLoaded', function() {
+    // Performance Chart
+    const performanceCtx = document.getElementById('performanceChart');
+    if (performanceCtx) {
+        new Chart(performanceCtx, {
+            type: 'line',
+            data: {
+                labels: ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Jun'],
+                datasets: [{
+                    label: 'Profits ($)',
+                    data: [1200, 1900, 3000, 5000, 2000, 3000],
+                    borderColor: '#3b82f6',
+                    backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                    tension: 0.4,
+                    fill: true
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: {
+                            color: 'rgba(0, 0, 0, 0.1)'
+                        }
+                    },
+                    x: {
+                        grid: {
+                            display: false
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // Portfolio Chart
+    const portfolioCtx = document.getElementById('portfolioChart');
+    if (portfolioCtx) {
+        new Chart(portfolioCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['ROI Plans', 'Staking', 'Projets', 'Liquidité'],
+                datasets: [{
+                    data: [45, 30, 15, 10],
+                    backgroundColor: [
+                        '#3b82f6',
+                        '#10b981',
+                        '#f59e0b',
+                        '#8b5cf6'
+                    ],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        position: 'bottom'
+                    }
+                }
+            }
+        });
+    }
+
+    // Animate numbers
+    const animatedNumbers = document.querySelectorAll('.animated-number');
+    animatedNumbers.forEach(element => {
+        const finalValue = parseFloat(element.textContent.replace(/[^0-9.-]/g, ''));
+        if (!isNaN(finalValue)) {
+            element.textContent = '0';
+            setTimeout(() => {
+                if (window.ttrustApp) {
+                    window.ttrustApp.animateNumber(element, 0, finalValue, 1500);
+                }
+            }, 500);
+        }
+    });
+});
+</script>
+{% endblock %}

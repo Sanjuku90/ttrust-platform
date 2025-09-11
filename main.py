@@ -1223,7 +1223,7 @@ def dashboard():
     for inv in investments:
         print(f"DEBUG: Investment {inv['id']}: {inv['plan_name']}, amount: {inv['amount']}, active: {inv['is_active']}")
 
-    return render_template('dashboard.html', 
+    return render_template('dashboard_modern.html', 
                          user=user, 
                          investments=investments, 
                          project_investments=project_investments,
@@ -1248,7 +1248,7 @@ def ultra_plans():
 
     conn.close()
 
-    return render_template('ultra_plans.html', ultra_plans=ultra_plans)
+    return render_template('ultra_plans_modern.html', ultra_plans=ultra_plans)
 
 @app.route('/invest-roi', methods=['POST'])
 @login_required
