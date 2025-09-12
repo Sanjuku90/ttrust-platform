@@ -19,7 +19,8 @@ logging.basicConfig(
 )
 
 # Configuration
-BOT_TOKEN = "7617137588:AAGFmxqUSLe8Qwu3Dtcu0VqIaWlnVpQOCNQ"
+import os
+BOT_TOKEN = os.environ.get('TELEGRAM_BOT_TOKEN', 'YOUR_BOT_TOKEN_HERE')
 DATABASE = 'investment_platform.db'
 
 print(f"🔧 Configuration du bot:")
