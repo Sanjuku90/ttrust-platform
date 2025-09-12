@@ -804,28 +804,34 @@ def get_admin_status():
 # Utility functions
 def get_db_connection():
     import time
-    max_retries = 5
+    max_retries = 3  # Reduced retries for better performance
+    
     for attempt in range(max_retries):
         try:
-            conn = sqlite3.connect(DATABASE, timeout=30.0, check_same_thread=False)
+            conn = sqlite3.connect(DATABASE, timeout=10.0, check_same_thread=False)
             conn.row_factory = sqlite3.Row
-            # Enable WAL mode for better concurrency
-            conn.execute('PRAGMA journal_mode=WAL;')
-            conn.execute('PRAGMA busy_timeout=30000;')  # 30 seconds timeout
-            conn.execute('PRAGMA synchronous=NORMAL;')  # Better performance
-            conn.execute('PRAGMA cache_size=10000;')     # Larger cache
-            conn.execute('PRAGMA temp_store=memory;')    # Use memory for temp
-            conn.execute('PRAGMA foreign_keys=ON;')     # Enable foreign keys
+            
+            # Optimize database settings in a single transaction for better performance
+            conn.execute('BEGIN IMMEDIATE')
+            conn.execute('PRAGMA journal_mode=WAL')
+            conn.execute('PRAGMA busy_timeout=10000')  # Reduced timeout
+            conn.execute('PRAGMA synchronous=NORMAL')
+            conn.execute('PRAGMA cache_size=20000')     # Increased cache
+            conn.execute('PRAGMA temp_store=memory')
+            conn.execute('PRAGMA foreign_keys=ON')
+            conn.execute('PRAGMA optimize')  # Optimize the database
+            conn.commit()
+            
             return conn
         except sqlite3.OperationalError as e:
             if "database is locked" in str(e) and attempt < max_retries - 1:
-                time.sleep(0.1 * (attempt + 1))  # Shorter progressive backoff
+                time.sleep(0.05 * (attempt + 1))  # Shorter backoff
                 continue
             else:
                 print(f"❌ Database connection failed after {max_retries} attempts: {e}")
-                # Return a working connection even if some pragma fail
+                # Return a minimal working connection
                 try:
-                    conn = sqlite3.connect(DATABASE, timeout=10.0)
+                    conn = sqlite3.connect(DATABASE, timeout=5.0)
                     conn.row_factory = sqlite3.Row
                     return conn
                 except:
@@ -834,7 +840,7 @@ def get_db_connection():
             print(f"❌ Unexpected database error: {e}")
             if attempt == max_retries - 1:
                 raise e
-            time.sleep(0.1)
+            time.sleep(0.05)  # Shorter sleep
     return None
 
 def generate_transaction_hash():
@@ -875,8 +881,14 @@ def calculate_daily_profits():
 
     conn = get_db_connection()
 
-    # Plus d'investissements ROI actifs
-    active_investments = []
+    # Récupérer les investissements ROI actifs
+    active_investments = conn.execute('''
+        SELECT ui.*, rp.name as plan_name, rp.daily_rate
+        FROM user_investments ui
+        LEFT JOIN roi_plans rp ON ui.plan_id = rp.id
+        WHERE ui.is_active = 1
+        ORDER BY ui.start_date DESC
+    ''').fetchall()
 
     print(f"🔄 Calcul des profits pour {len(active_investments)} investissements")
 
@@ -903,8 +915,8 @@ def calculate_daily_profits():
                     )
                     continue
 
-            # Calculate daily profit
-            daily_profit = investment['daily_profit']
+            # Calculate daily profit based on current amount and daily rate
+            daily_profit = investment['amount'] * investment['daily_rate']
 
             if daily_profit > 0:
                 print(f"💰 Ajout de {daily_profit:.2f} USDT pour l'utilisateur {investment['user_id']} - Plan: {investment['plan_name']}")
@@ -1271,31 +1283,46 @@ def invest_roi():
         conn.close()
         return jsonify({'error': f'Montant doit être entre {plan["min_amount"]} et {plan["max_amount"]} USDT'}), 400
 
-    # Vérifier le solde utilisateur
-    user = conn.execute('SELECT balance FROM users WHERE id = ?', (session['user_id'],)).fetchone()
-    if user['balance'] < amount:
-        conn.close()
-        return jsonify({'error': 'Solde insuffisant'}), 400
+    # Vérifier le solde utilisateur avec verrouillage pour éviter les race conditions
+    try:
+        conn.execute('BEGIN IMMEDIATE')
+        
+        user = conn.execute('SELECT balance FROM users WHERE id = ?', (session['user_id'],)).fetchone()
+        if user['balance'] < amount:
+            conn.rollback()
+            conn.close()
+            return jsonify({'error': 'Solde insuffisant'}), 400
 
-    # Calculer les dates et profits
-    start_date = datetime.now()
-    end_date = start_date + timedelta(days=plan['duration_days'])
-    daily_profit = amount * plan['daily_rate']
+        # Calculer les dates et profits
+        start_date = datetime.now()
+        end_date = start_date + timedelta(days=plan['duration_days'])
+        daily_profit = amount * plan['daily_rate']
 
-    # Créer l'investissement
-    cursor = conn.execute('''
-        INSERT INTO user_investments (user_id, plan_id, amount, start_date, end_date, daily_profit, transaction_hash)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-    ''', (session['user_id'], plan_id, amount, start_date, end_date, daily_profit, generate_transaction_hash()))
+        # Créer l'investissement
+        cursor = conn.execute('''
+            INSERT INTO user_investments (user_id, plan_id, amount, start_date, end_date, daily_profit, transaction_hash)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        ''', (session['user_id'], plan_id, amount, start_date, end_date, daily_profit, generate_transaction_hash()))
 
-    # Mettre à jour le solde utilisateur
-    conn.execute('UPDATE users SET balance = balance - ? WHERE id = ?', (amount, session['user_id']))
+        # Mettre à jour le solde utilisateur de manière atomique
+        conn.execute('UPDATE users SET balance = balance - ? WHERE id = ? AND balance >= ?', 
+                    (amount, session['user_id'], amount))
+        
+        # Vérifier que la mise à jour a réussi
+        if conn.total_changes == 0:
+            conn.rollback()
+            conn.close()
+            return jsonify({'error': 'Solde insuffisant'}), 400
 
-    # Ajouter transaction
-    conn.execute('''
-        INSERT INTO transactions (user_id, type, amount, status, transaction_hash)
-        VALUES (?, 'roi_investment', ?, 'completed', ?)
-    ''', (session['user_id'], amount, generate_transaction_hash()))
+        # Ajouter transaction
+        conn.execute('''
+            INSERT INTO transactions (user_id, type, amount, status, transaction_hash)
+            VALUES (?, 'roi_investment', ?, 'completed', ?)
+        ''', (session['user_id'], amount, generate_transaction_hash()))
+        
+    except Exception as e:
+        conn.rollback()
+        raise e
 
     conn.commit()
     conn.close()
@@ -1491,26 +1518,41 @@ def invest_project():
     if amount < project['min_investment'] or amount > project['max_investment']:
         return jsonify({'error': f'Montant doit être entre {project["min_investment"]} et {project["max_investment"]} USDT'}), 400
 
-    # Check user balance
-    user = conn.execute('SELECT balance FROM users WHERE id = ?', (session['user_id'],)).fetchone()
-    if user['balance'] < amount:
-        return jsonify({'error': 'Solde insuffisant'}), 400
+    # Check user balance with locking to prevent race conditions
+    try:
+        conn.execute('BEGIN IMMEDIATE')
+        
+        user = conn.execute('SELECT balance FROM users WHERE id = ?', (session['user_id'],)).fetchone()
+        if user['balance'] < amount:
+            conn.rollback()
+            return jsonify({'error': 'Solde insuffisant'}), 400
 
-    # Create investment
-    conn.execute('''
-        INSERT INTO project_investments (user_id, project_id, amount, transaction_hash)
-        VALUES (?, ?, ?, ?)
-    ''', (session['user_id'], project_id, amount, generate_transaction_hash()))
+        # Create investment
+        conn.execute('''
+            INSERT INTO project_investments (user_id, project_id, amount, transaction_hash)
+            VALUES (?, ?, ?, ?)
+        ''', (session['user_id'], project_id, amount, generate_transaction_hash()))
 
-    # Update user balance and project raised amount
-    conn.execute('UPDATE users SET balance = balance - ? WHERE id = ?', (amount, session['user_id']))
-    conn.execute('UPDATE projects SET raised_amount = raised_amount + ? WHERE id = ?', (amount, project_id))
+        # Update user balance and project raised amount atomically
+        conn.execute('UPDATE users SET balance = balance - ? WHERE id = ? AND balance >= ?', 
+                    (amount, session['user_id'], amount))
+        
+        # Vérifier que la mise à jour a réussi
+        if conn.total_changes == 0:
+            conn.rollback()
+            return jsonify({'error': 'Solde insuffisant'}), 400
+            
+        conn.execute('UPDATE projects SET raised_amount = raised_amount + ? WHERE id = ?', (amount, project_id))
 
-    # Add transaction record
-    conn.execute('''
-        INSERT INTO transactions (user_id, type, amount, status, transaction_hash)
-        VALUES (?, 'project_investment', ?, 'completed', ?)
-    ''', (session['user_id'], amount, generate_transaction_hash()))
+        # Add transaction record
+        conn.execute('''
+            INSERT INTO transactions (user_id, type, amount, status, transaction_hash)
+            VALUES (?, 'project_investment', ?, 'completed', ?)
+        ''', (session['user_id'], amount, generate_transaction_hash()))
+        
+    except Exception as e:
+        conn.rollback()
+        raise e
 
     conn.commit()
     conn.close()
@@ -1564,23 +1606,37 @@ def invest_staking():
     if amount < plan['min_amount'] or amount > plan['max_amount']:
         return jsonify({'error': f'Montant doit être entre {plan["min_amount"]} et {plan["max_amount"]} USDT'}), 400
 
-    # Check user balance
-    user = conn.execute('SELECT balance FROM users WHERE id = ?', (session['user_id'],)).fetchone()
-    if user['balance'] < amount:
-        return jsonify({'error': 'Solde insuffisant'}), 400
+    # Check user balance with locking to prevent race conditions
+    try:
+        conn.execute('BEGIN IMMEDIATE')
+        
+        user = conn.execute('SELECT balance FROM users WHERE id = ?', (session['user_id'],)).fetchone()
+        if user['balance'] < amount:
+            conn.rollback()
+            return jsonify({'error': 'Solde insuffisant'}), 400
 
-    # Calculate dates
-    start_date = datetime.now()
-    end_date = start_date + timedelta(days=plan['duration_days'])
+        # Calculate dates
+        start_date = datetime.now()
+        end_date = start_date + timedelta(days=plan['duration_days'])
 
-    # Create staking
-    conn.execute('''
-        INSERT INTO user_staking (user_id, plan_id, amount, start_date, end_date, transaction_hash)
-        VALUES (?, ?, ?, ?, ?, ?)
-    ''', (session['user_id'], plan_id, amount, start_date, end_date, generate_transaction_hash()))
+        # Create staking
+        conn.execute('''
+            INSERT INTO user_staking (user_id, plan_id, amount, start_date, end_date, transaction_hash)
+            VALUES (?, ?, ?, ?, ?, ?)
+        ''', (session['user_id'], plan_id, amount, start_date, end_date, generate_transaction_hash()))
 
-    # Update user balance
-    conn.execute('UPDATE users SET balance = balance - ? WHERE id = ?', (amount, session['user_id']))
+        # Update user balance atomically
+        conn.execute('UPDATE users SET balance = balance - ? WHERE id = ? AND balance >= ?', 
+                    (amount, session['user_id'], amount))
+        
+        # Vérifier que la mise à jour a réussi
+        if conn.total_changes == 0:
+            conn.rollback()
+            return jsonify({'error': 'Solde insuffisant'}), 400
+            
+    except Exception as e:
+        conn.rollback()
+        raise e
 
     conn.commit()
     conn.close()
@@ -1672,33 +1728,50 @@ def withdraw():
         if len(withdrawal_address) < 5:
             return jsonify({'success': False, 'error': 'Adresse de retrait invalide'})
 
-        # Vérifier le solde
+        # Vérifier le solde avec verrouillage pour éviter les race conditions
         conn = get_db_connection()
         if not conn:
             return jsonify({'success': False, 'error': 'Erreur de base de données'})
 
-        user = conn.execute('SELECT * FROM users WHERE id = ?', (session['user_id'],)).fetchone()
+        try:
+            # Utiliser une transaction avec verrouillage pour éviter les race conditions
+            conn.execute('BEGIN IMMEDIATE')
+            
+            user = conn.execute('SELECT * FROM users WHERE id = ?', (session['user_id'],)).fetchone()
 
-        if not user:
-            return jsonify({'success': False, 'error': 'Utilisateur non trouvé'})
+            if not user:
+                conn.rollback()
+                return jsonify({'success': False, 'error': 'Utilisateur non trouvé'})
 
-        current_balance = user['balance'] if user['balance'] else 0.0
-        if current_balance < amount:
-            return jsonify({'success': False, 'error': f'Solde insuffisant. Disponible: {current_balance:.2f} USDT'})
+            current_balance = user['balance'] if user['balance'] else 0.0
+            if current_balance < amount:
+                conn.rollback()
+                return jsonify({'success': False, 'error': f'Solde insuffisant. Disponible: {current_balance:.2f} USDT'})
 
-        # Déduire le montant du solde
-        new_balance = current_balance - amount
-        conn.execute('UPDATE users SET balance = ? WHERE id = ?', (new_balance, session['user_id']))
+            # Déduire le montant du solde de manière atomique
+            conn.execute('UPDATE users SET balance = balance - ? WHERE id = ? AND balance >= ?', 
+                        (amount, session['user_id'], amount))
+            
+            # Vérifier que la mise à jour a réussi
+            if conn.total_changes == 0:
+                conn.rollback()
+                return jsonify({'success': False, 'error': f'Solde insuffisant. Disponible: {current_balance:.2f} USDT'})
+            
+            new_balance = current_balance - amount
 
-        # Enregistrer la transaction avec la méthode
-        transaction_type = 'withdraw_mobile' if withdrawal_method == 'mobile' else 'withdraw'
-        cursor = conn.execute('''
-            INSERT INTO transactions (user_id, type, amount, status, transaction_hash)
-            VALUES (?, ?, ?, 'pending', ?)
-        ''', (session['user_id'], transaction_type, amount, withdrawal_address))
+            # Enregistrer la transaction avec la méthode
+            transaction_type = 'withdraw_mobile' if withdrawal_method == 'mobile' else 'withdraw'
+            cursor = conn.execute('''
+                INSERT INTO transactions (user_id, type, amount, status, transaction_hash)
+                VALUES (?, ?, ?, 'pending', ?)
+            ''', (session['user_id'], transaction_type, amount, withdrawal_address))
 
-        transaction_id = cursor.lastrowid
-        conn.commit()
+            transaction_id = cursor.lastrowid
+            conn.commit()
+            
+        except Exception as e:
+            conn.rollback()
+            raise e
 
         # Messages personnalisés selon la méthode
         if withdrawal_method == 'mobile':
@@ -2058,15 +2131,21 @@ def activate_admin_access():
     activation_code = data.get('activation_code')
     duration = int(data.get('duration', 30))  # Durée en minutes
 
-    # Codes d'activation sécurisés (peuvent être changés périodiquement)
-    VALID_CODES = [
-        'ADMIN2024!',
-        'SECURE_ACCESS_' + datetime.now().strftime('%Y%m%d'),
-        'EMERGENCY_' + str(datetime.now().hour * 100 + datetime.now().minute)
-    ]
-
-    if activation_code not in VALID_CODES:
-        log_security_action(session['user_id'], 'admin_activation_failed', f'Code d\'activation invalide: {activation_code}')
+    # Vérification sécurisée du code d'activation
+    # Le code doit être généré de manière sécurisée et non prévisible
+    import hashlib
+    import os
+    
+    # Récupérer le secret admin depuis les variables d'environnement
+    admin_secret = os.environ.get('ADMIN_SECRET', 'default_secret_change_me')
+    
+    # Générer un code basé sur le secret et la date/heure actuelle (changement toutes les heures)
+    current_hour = datetime.now().strftime('%Y%m%d%H')
+    expected_code = hashlib.sha256(f"{admin_secret}_{current_hour}".encode()).hexdigest()[:12].upper()
+    
+    # Vérifier le code d'activation
+    if activation_code != expected_code:
+        log_security_action(session['user_id'], 'admin_activation_failed', f'Tentative d\'activation admin avec code invalide depuis {request.remote_addr}')
         return jsonify({'error': 'Code d\'activation invalide'}), 401
 
     # Activer l'accès admin
